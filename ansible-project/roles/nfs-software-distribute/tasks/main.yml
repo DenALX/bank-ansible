@@ -1,0 +1,193 @@
+---
+# NFS Software Distribution Role - Main Tasks
+
+- name: Validate software packages definition
+  ansible.builtin.assert:
+    that:
+      - software_packages is defined
+      - software_packages is iterable
+    fail_msg: "software_packages must be defined as a list"
+    success_msg: "Software packages validated"
+  when: inventory_hostname not in groups['nfs-server']
+  tags:
+    - nfs
+    - validate
+
+- name: Create NFS export directory on server
+  ansible.builtin.file:
+    path: "{{ nfs_export_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: inventory_hostname in groups['nfs-server']
+  tags:
+    - nfs
+    - server
+
+- name: Install NFS server packages (RedHat)
+  ansible.builtin.package:
+    name:
+      - nfs-utils
+      - rpcbind
+    state: present
+  when:
+    - inventory_hostname in groups['nfs-server']
+    - ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - nfs
+    - server
+    - packages
+
+- name: Install NFS server packages (Debian)
+  ansible.builtin.package:
+    name:
+      - nfs-kernel-server
+      - rpcbind
+    state: present
+  when:
+    - inventory_hostname in groups['nfs-server']
+    - ansible_facts['os_family'] == 'Debian'
+  tags:
+    - nfs
+    - server
+    - packages
+
+- name: Configure NFS exports
+  ansible.builtin.copy:
+    dest: /etc/exports
+    content: |
+      # NFS Exports Configuration
+      # Managed by Ansible - Do not edit manually
+      
+      {{ nfs_export_path }} *(rw,sync,no_subtree_check,no_root_squash)
+    mode: "0644"
+    owner: root
+    group: root
+    backup: true
+  when: inventory_hostname in groups['nfs-server']
+  notify: Export NFS shares
+  tags:
+    - nfs
+    - server
+    - config
+
+- name: Enable and start NFS services (RedHat)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - nfs-server
+    - rpcbind
+  when:
+    - inventory_hostname in groups['nfs-server']
+    - ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - nfs
+    - server
+
+- name: Enable and start NFS services (Debian)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - nfs-kernel-server
+    - rpcbind
+  when:
+    - inventory_hostname in groups['nfs-server']
+    - ansible_facts['os_family'] == 'Debian'
+  tags:
+    - nfs
+    - server
+
+- name: Create temporary directory for software deployment
+  ansible.builtin.file:
+    path: "{{ software_temp_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: inventory_hostname not in groups['nfs-server']
+  tags:
+    - nfs
+    - client
+
+- name: Mount NFS share temporarily
+  ansible.posix.mount:
+    path: "{{ nfs_mount_point }}"
+    src: "{{ nfs_server_host }}:{{ nfs_export_path }}"
+    fstype: nfs
+    opts: "{{ nfs_mount_options }}"
+    state: mounted
+  register: nfs_mount_result
+  timeout: "{{ nfs_timeout_seconds }}"
+  when: inventory_hostname not in groups['nfs-server']
+  tags:
+    - nfs
+    - client
+    - mount
+
+- name: Verify NFS mount is accessible
+  ansible.builtin.stat:
+    path: "{{ nfs_mount_point }}"
+  register: nfs_mount_check
+  failed_when: not nfs_mount_check.stat.exists
+  when: nfs_mount_result.changed or nfs_mount_result is skipped
+  tags:
+    - nfs
+    - client
+    - mount
+
+- name: Deploy software packages from NFS
+  block:
+    - name: Process each software package
+      ansible.builtin.include_tasks: deploy_package.yml
+      loop: "{{ software_packages }}"
+      loop_control:
+        loop_var: pkg
+      when: software_packages | length > 0
+  rescue:
+    - name: Handle deployment failure
+      ansible.builtin.debug:
+        msg: "Failed to deploy package {{ pkg.name | default('unknown') }}. Initiating cleanup."
+
+    - name: Cleanup on failure
+      ansible.builtin.file:
+        path: "{{ software_temp_dir }}/{{ pkg.archive | default('') }}"
+        state: absent
+      ignore_errors: true
+
+    - name: Fail with descriptive message
+      ansible.builtin.fail:
+        msg: "Software deployment failed for {{ pkg.name | default('unknown') }}. Check logs for details."
+  when: inventory_hostname not in groups['nfs-server']
+  tags:
+    - nfs
+    - client
+    - deploy
+
+- name: Unmount NFS share after deployment
+  ansible.posix.mount:
+    path: "{{ nfs_mount_point }}"
+    state: unmounted
+  when:
+    - inventory_hostname not in groups['nfs-server']
+    - software_cleanup_after | bool
+  tags:
+    - nfs
+    - client
+    - cleanup
+
+- name: Remove temporary directory
+  ansible.builtin.file:
+    path: "{{ software_temp_dir }}"
+    state: absent
+  when:
+    - inventory_hostname not in groups['nfs-server']
+    - software_cleanup_after | bool
+  tags:
+    - nfs
+    - client
+    - cleanup

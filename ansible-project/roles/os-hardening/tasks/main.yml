@@ -1,0 +1,195 @@
+---
+# OS Hardening Role - Main Tasks
+
+- name: Include OS-specific variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_facts['os_family'] | lower }}.yml"
+        - "{{ ansible_facts['distribution'] | lower }}.yml"
+        - default.yml
+      paths:
+        - vars
+  tags:
+    - os
+    - packages
+
+- name: Update package cache (Debian/Ubuntu)
+  ansible.builtin.package:
+    update_cache: true
+    cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+  tags:
+    - os
+    - packages
+
+- name: Upgrade all packages to latest version
+  ansible.builtin.package:
+    name: "*"
+    state: latest
+  register: package_upgrade
+  notify: Check reboot required
+  tags:
+    - os
+    - packages
+    - update
+
+- name: Install base packages (common)
+  ansible.builtin.package:
+    name: "{{ base_packages_common }}"
+    state: present
+  tags:
+    - os
+    - packages
+
+- name: Install OS-specific packages (RedHat)
+  ansible.builtin.package:
+    name: "{{ base_packages_rpm }}"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - os
+    - packages
+
+- name: Install OS-specific packages (Debian)
+  ansible.builtin.package:
+    name: "{{ base_packages_deb }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+  tags:
+    - os
+    - packages
+
+- name: Create system user
+  ansible.builtin.user:
+    name: "{{ sys_user_name }}"
+    comment: "{{ sys_user_comment }}"
+    shell: "{{ sys_user_shell }}"
+    home: "{{ sys_user_home }}"
+    create_home: "{{ sys_user_create_home }}"
+    password: "{{ sys_user_password | default(omit) }}"
+    update_password: "{{ sys_user_password_update_policy }}"
+    state: present
+  no_log: true
+  tags:
+    - os
+    - user
+
+- name: Configure sudo access for system user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ sys_user_name }}"
+    content: |
+      # Sudo configuration for {{ sys_user_name }}
+      # Managed by Ansible - Do not edit manually
+      {{ sys_user_name }} ALL=(ALL) NOPASSWD: ALL
+    mode: "0440"
+    owner: root
+    group: root
+    validate: /usr/sbin/visudo -cf %s
+  when: sys_user_sudo | bool
+  tags:
+    - os
+    - user
+    - sudo
+
+- name: Create ulimits configuration
+  ansible.builtin.copy:
+    dest: "{{ ulimit_config_file }}"
+    content: |
+      # Ulimits configuration for application services
+      # Managed by Ansible - Do not edit manually
+      
+      # File descriptors
+      {{ sys_user_name }} soft nofile {{ ulimit_nofile_soft }}
+      {{ sys_user_name }} hard nofile {{ ulimit_nofile_hard }}
+      
+      # Process limits
+      {{ sys_user_name }} soft nproc {{ ulimit_nproc_soft }}
+      {{ sys_user_name }} hard nproc {{ ulimit_nproc_hard }}
+      
+      # Core dump settings
+      * soft core {{ ulimit_core }}
+      * hard core {{ ulimit_core }}
+    mode: "0644"
+    owner: root
+    group: root
+  notify: Reload systemd limits
+  tags:
+    - os
+    - ulimits
+
+- name: Apply sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ sysctl_settings }}"
+  tags:
+    - os
+    - sysctl
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+  tags:
+    - os
+    - timezone
+
+- name: Enable and start NTP service (RedHat - chronyd)
+  ansible.builtin.systemd:
+    name: chronyd
+    state: started
+    enabled: true
+  when: ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - os
+    - ntp
+
+- name: Enable and start NTP service (Debian - systemd-timesyncd)
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    state: started
+    enabled: true
+  when: ansible_facts['os_family'] == 'Debian'
+  tags:
+    - os
+    - ntp
+
+- name: Configure SSH security settings
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+    validate: /usr/sbin/sshd -t -f %s
+  loop:
+    - { regexp: '^#?PermitRootLogin', line: 'PermitRootLogin {{ security_ssh_permit_root_login }}' }
+    - { regexp: '^#?PasswordAuthentication', line: 'PasswordAuthentication {{ security_ssh_password_authentication }}' }
+    - { regexp: '^#?PubkeyAuthentication', line: 'PubkeyAuthentication {{ security_ssh_pubkey_authentication }}' }
+  notify: Restart sshd
+  tags:
+    - os
+    - security
+    - ssh
+
+- name: Ensure PAM limits are included in session config
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-session
+    line: "session required pam_limits.so"
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+  tags:
+    - os
+    - ulimits
+
+- name: Ensure PAM limits are included in session config (RedHat)
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/system-auth
+    line: "session required pam_limits.so"
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - os
+    - ulimits

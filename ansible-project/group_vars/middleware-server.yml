@@ -1,0 +1,121 @@
+---
+# Middleware Server specific variables
+
+# ActiveMQ Configuration
+activemq_name: activemq
+activemq_version: "5.18.3"
+activemq_archive: "apache-activemq-{{ activemq_version }}-bin.tar.gz"
+activemq_install_dir: "{{ service_base_dir }}/activemq"
+activemq_user: "{{ sys_user_name }}"
+activemq_group: "{{ sys_user_name }}"
+activemq_data_dir: /var/lib/activemq
+activemq_log_dir: /var/log/activemq
+
+# ActiveMQ JVM settings
+activemq_jvm_xms: 512m
+activemq_jvm_xmx: 1024m
+activemq_jvm_max_perm_size: 256m
+
+# ActiveMQ ports
+activemq_console_port: 8161
+activemq_openwire_port: 61616
+activemq_amqp_port: 5672
+activemq_stomp_port: 61613
+activemq_mqtt_port: 1883
+activemq_ws_port: 61614
+
+# ActiveMQ admin credentials (stored in vault)
+# activemq_admin_user: from vault
+# activemq_admin_password: from vault
+
+# Keycloak Configuration
+keycloak_name: keycloak
+keycloak_version: "23.0.6"
+keycloak_archive: "keycloak-{{ keycloak_version }}.tar.gz"
+keycloak_install_dir: "{{ service_base_dir }}/keycloak"
+keycloak_user: "{{ sys_user_name }}"
+keycloak_group: "{{ sys_user_name }}"
+keycloak_data_dir: /var/lib/keycloak
+keycloak_log_dir: /var/log/keycloak
+
+# Keycloak JVM settings
+keycloak_jvm_xms: 1024m
+keycloak_jvm_xmx: 2048m
+keycloak_jvm_metaspace_size: 512m
+
+# Keycloak ports and settings
+keycloak_http_port: 8080
+keycloak_https_port: 8443
+keycloak_management_port: 9990
+keycloak_hostname: keycloak.internal.company.com
+keycloak_proxy: edge
+
+# Keycloak admin credentials (stored in vault)
+# keycloak_admin_user: from vault
+# keycloak_admin_password: from vault
+
+# Nexus Repository Configuration
+nexus_name: nexus
+nexus_version: "3.68.1-02"
+nexus_archive: "nexus-{{ nexus_version }}-unix.tar.gz"
+nexus_install_dir: "{{ service_base_dir }}/nexus"
+nexus_user: "{{ sys_user_name }}"
+nexus_group: "{{ sys_user_name }}"
+nexus_data_dir: /var/lib/nexus
+nexus_log_dir: /var/log/nexus
+
+# Nexus JVM settings
+nexus_jvm_xms: 1200m
+nexus_jvm_xmx: 1200m
+nexus_jvm_max_direct_memory: 2g
+
+# Nexus ports
+nexus_http_port: 8081
+nexus_context_path: /
+
+# Nexus admin credentials (stored in vault)
+# nexus_admin_password: from vault
+
+# HAProxy Configuration
+haproxy_name: haproxy
+haproxy_user: haproxy
+haproxy_group: haproxy
+haproxy_config_dir: /etc/haproxy
+haproxy_socket: /var/lib/haproxy/stats
+
+# HAProxy global settings
+haproxy_maxconn: 4096
+haproxy_nbthread: 4
+
+# Backend services for HAProxy
+haproxy_backends:
+  - name: activemq
+    servers:
+      - name: middleware-server-01
+        address: "{{ hostvars['middleware-server-01']['ansible_host'] | default('192.168.1.40') }}"
+        port: "{{ activemq_console_port }}"
+  - name: keycloak
+    servers:
+      - name: middleware-server-01
+        address: "{{ hostvars['middleware-server-01']['ansible_host'] | default('192.168.1.40') }}"
+        port: "{{ keycloak_http_port }}"
+  - name: nexus
+    servers:
+      - name: middleware-server-01
+        address: "{{ hostvars['middleware-server-01']['ansible_host'] | default('192.168.1.40') }}"
+        port: "{{ nexus_http_port }}"
+
+# HAProxy frontend ports
+haproxy_frontend_port_activemq: 8161
+haproxy_frontend_port_keycloak: 8080
+haproxy_frontend_port_nexus: 8081
+
+# Health check settings
+haproxy_health_check_interval: 5000
+haproxy_health_check_rise: 2
+haproxy_health_check_fall: 3
+
+# SSL/TLS configuration (paths to certificates)
+haproxy_ssl_enabled: false
+haproxy_ssl_cert_path: /etc/ssl/certs/haproxy.pem
+haproxy_ssl_key_path: /etc/ssl/private/haproxy.key

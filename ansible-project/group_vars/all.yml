@@ -1,0 +1,52 @@
+---
+# Group variables for all servers
+ansible_user: ansible
+ansible_become: true
+
+# System user configuration
+sys_user_name: appuser
+sys_user_shell: /bin/bash
+sys_user_home: /home/appuser
+
+# Ulimits configuration
+ulimit_nofile: 65536
+ulimit_nproc: 16384
+
+# Base packages to install
+base_packages:
+  - unzip
+  - tar
+  - curl
+  - jq
+  - ca-certificates
+  - wget
+  - git
+  - net-tools
+
+# NFS configuration
+nfs_server_host: "{{ hostvars['nfs-server-01']['ansible_host'] | default('192.168.1.30') }}"
+nfs_export_path: /export/soft
+nfs_mount_point: /mnt/nfs_soft
+nfs_mount_options: "ro,soft,timeo=50,retrans=2"
+
+# Common service configuration
+service_base_dir: /opt
+service_log_dir: /var/log/services
+service_data_dir: /var/lib/services
+
+# Java version (for middleware components)
+java_version: "17"
+java_packages_rpm:
+  - java-17-openjdk
+  - java-17-openjdk-devel
+java_packages_deb:
+  - openjdk-17-jdk
+  - openjdk-17-jre
+
+# Timezone and NTP
+timezone: UTC
+ntp_servers:
+  - 0.pool.ntp.org
+  - 1.pool.ntp.org
+  - 2.pool.ntp.org
+  - 3.pool.ntp.org

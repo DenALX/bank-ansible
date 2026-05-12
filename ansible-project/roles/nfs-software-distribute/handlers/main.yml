@@ -1,0 +1,29 @@
+---
+# NFS Software Distribution Role - Handlers
+
+- name: Export NFS shares
+  ansible.builtin.command: exportfs -ra
+  changed_when: true
+  when: inventory_hostname in groups['nfs-server']
+
+- name: Mark extraction complete
+  ansible.builtin.debug:
+    msg: "Package extraction completed successfully"
+
+- name: Restart NFS services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - nfs-server
+    - rpcbind
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Restart NFS services (Debian)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - nfs-kernel-server
+    - rpcbind
+  when: ansible_facts['os_family'] == 'Debian'

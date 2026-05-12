@@ -1,0 +1,35 @@
+---
+# NFS Software Distribution Role - Default Variables
+
+# NFS server configuration
+nfs_server_host: "{{ hostvars[groups['nfs-server'][0]]['ansible_host'] | default('192.168.1.30') }}"
+nfs_export_path: /export/soft
+nfs_mount_point: /mnt/nfs_soft
+nfs_mount_options: "ro,soft,timeo=50,retrans=2,intr"
+
+# Software distribution settings
+software_dest_base: /opt
+software_temp_dir: /tmp/software_deploy
+software_cleanup_after: true
+
+# Archive handling
+archive_validate_checksum: true
+archive_checksum_algorithm: sha256
+
+# Services to deploy (defined per-host in group_vars or host_vars)
+# software_packages is a list of dicts:
+# - name: service_name
+#   archive: filename.tar.gz
+#   dest: /opt/service_name
+#   owner: user
+#   group: group
+#   checksum: sha256:xxxxx (optional)
+software_packages: []
+
+# NFS mount state
+nfs_mount_state: mounted
+nfs_mount_persistent: true
+
+# Timeout for NFS operations
+nfs_timeout_seconds: 300
+rsync_timeout: 60

@@ -1,0 +1,49 @@
+---
+# HAProxy Role - Default Variables
+
+haproxy_name: haproxy
+haproxy_user: haproxy
+haproxy_group: haproxy
+haproxy_config_dir: /etc/haproxy
+haproxy_socket: /var/lib/haproxy/stats
+
+# Global settings
+haproxy_maxconn: 4096
+haproxy_nbthread: 4
+haproxy_chroot: /var/lib/haproxy
+haproxy_ssl_bind_options: "no-sslv3 no-tlsv10 no-tlsv11"
+
+# Logging
+haproxy_log_level: info
+haproxy_log_facility: local0
+haproxy_stats_socket: /var/run/haproxy.sock
+
+# Health check defaults
+haproxy_health_check_interval: 5000
+haproxy_health_check_rise: 2
+haproxy_health_check_fall: 3
+
+# SSL/TLS configuration
+haproxy_ssl_enabled: false
+haproxy_ssl_cert_path: /etc/ssl/certs/haproxy.pem
+haproxy_ssl_key_path: /etc/ssl/private/haproxy.key
+haproxy_ssl_dhparam_path: /etc/ssl/certs/dhparam.pem
+
+# Stats page
+haproxy_stats_enabled: true
+haproxy_stats_port: 8404
+haproxy_stats_uri: /stats
+haproxy_stats_realm: "HAProxy Statistics"
+haproxy_stats_user: admin
+haproxy_stats_password: "{{ haproxy_stats_password | default(omit) }}"
+
+# Backends (defined in group_vars/middleware-server.yml)
+haproxy_backends: []
+
+# Timeouts
+haproxy_timeout_connect: 5s
+haproxy_timeout_client: 30s
+haproxy_timeout_server: 30s
+haproxy_timeout_http_request: 10s
+haproxy_timeout_http_keep_alive: 10s
+haproxy_timeout_queue: 30s

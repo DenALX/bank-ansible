@@ -1,0 +1,55 @@
+---
+# Keycloak Role - Default Variables
+
+keycloak_name: keycloak
+keycloak_version: "23.0.6"
+keycloak_archive: "keycloak-{{ keycloak_version }}.tar.gz"
+keycloak_install_dir: /opt/keycloak
+keycloak_user: appuser
+keycloak_group: appuser
+keycloak_data_dir: /var/lib/keycloak
+keycloak_log_dir: /var/log/keycloak
+
+# JVM Configuration
+keycloak_jvm_xms: 1024m
+keycloak_jvm_xmx: 2048m
+keycloak_jvm_metaspace_size: 512m
+keycloak_jvm_opts: "-XX:+UseG1GC -XX:G1HeapRegionSize=16m -XX:+UseStringDeduplication"
+
+# Ports and networking
+keycloak_http_port: 8080
+keycloak_https_port: 8443
+keycloak_management_port: 9990
+keycloak_hostname: keycloak.internal.company.com
+keycloak_proxy: edge
+keycloak_http_enabled: true
+
+# Admin credentials (from vault)
+keycloak_admin_user: "{{ keycloak_admin_user | default('admin') }}"
+keycloak_admin_password: "{{ keycloak_admin_password | default(omit) }}"
+
+# Database configuration (using H2 for simplicity, can be extended for PostgreSQL)
+keycloak_db_vendor: h2
+keycloak_db_url: ""
+keycloak_db_username: ""
+keycloak_db_password: ""
+
+# Features
+keycloak_features_enabled: []
+keycloak_features_disabled: []
+
+# Systemd configuration
+keycloak_service_name: keycloak
+keycloak_service_restart: on-failure
+keycloak_service_restart_sec: 10
+keycloak_service_limit_nofile: 65536
+keycloak_service_limit_nproc: 16384
+
+# Logging
+keycloak_log_level: INFO
+keycloak_log_console_enabled: true
+
+# HTTPS/SSL (optional)
+keycloak_https_enabled: false
+keycloak_ssl_keystore_path: ""
+keycloak_ssl_keystore_password: ""

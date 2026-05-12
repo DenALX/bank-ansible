@@ -1,0 +1,27 @@
+---
+# HAProxy Role - Handlers
+
+- name: Reload haproxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: reloaded
+
+- name: Restart haproxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: restarted
+
+- name: Stop haproxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: stopped
+
+- name: Start haproxy
+  ansible.builtin.systemd:
+    name: haproxy
+    state: started
+
+- name: Restart rsyslog
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: restarted

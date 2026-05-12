@@ -1,0 +1,79 @@
+---
+# OS Hardening Role - Default Variables
+# These can be overridden in group_vars or host_vars
+
+# System user configuration
+sys_user_name: appuser
+sys_user_comment: "Application Service User"
+sys_user_shell: /bin/bash
+sys_user_home: /home/appuser
+sys_user_create_home: true
+sys_user_password_update_policy: always
+
+# Sudo configuration
+sys_user_sudo: true
+sys_user_sudo_nopasswd: true
+
+# Ulimits configuration
+ulimit_nofile_soft: 65536
+ulimit_nofile_hard: 65536
+ulimit_nproc_soft: 16384
+ulimit_nproc_hard: 16384
+ulimit_core: 0
+ulimit_config_file: /etc/security/limits.d/99-custom.conf
+
+# Sysctl configuration
+sysctl_settings:
+  - name: net.core.somaxconn
+    value: 65535
+  - name: net.ipv4.tcp_max_syn_backlog
+    value: 65535
+  - name: vm.max_map_count
+    value: 262144
+  - name: fs.file-max
+    value: 2097152
+  - name: net.ipv4.ip_local_port_range
+    value: "1024 65535"
+  - name: net.core.netdev_max_backlog
+    value: 65536
+
+# Base packages to install
+base_packages_common:
+  - unzip
+  - tar
+  - curl
+  - jq
+  - ca-certificates
+  - wget
+  - git
+
+# RPM-specific packages
+base_packages_rpm:
+  - net-tools
+  - bind-utils
+  - lsof
+  - sysstat
+  - cronie
+  - firewalld
+
+# DEB-specific packages
+base_packages_deb:
+  - net-tools
+  - dnsutils
+  - lsof
+  - sysstat
+  - cron
+  - ufw
+
+# Timezone configuration
+timezone: UTC
+
+# Update configuration
+auto_updates_enabled: true
+auto_updates_reboot_required: true
+auto_updates_reboot_timeout: 300
+
+# Security hardening
+security_ssh_permit_root_login: "no"
+security_ssh_password_authentication: "no"
+security_ssh_pubkey_authentication: "yes"

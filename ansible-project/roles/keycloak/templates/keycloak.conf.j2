@@ -1,0 +1,64 @@
+# Keycloak Configuration File
+# Managed by Ansible - Do not edit manually
+#
+# Variables:
+#   - keycloak_http_port: HTTP port (default: 8080)
+#   - keycloak_hostname: Hostname for Keycloak
+#   - keycloak_proxy: Proxy mode (edge, reencrypt, passthrough, none)
+#   - keycloak_log_level: Log level (default: INFO)
+#   - keycloak_db_vendor: Database vendor
+#   - keycloak_admin_user: Admin username
+#   - keycloak_admin_password: Admin password
+
+# HTTP Configuration
+http-enabled=true
+http-port={{ keycloak_http_port }}
+
+# Hostname Configuration
+hostname={{ keycloak_hostname }}
+hostname-strict=false
+hostname-strict-backchannel=false
+
+# Proxy Configuration
+proxy={{ keycloak_proxy }}
+
+# Logging Configuration
+log-level={{ keycloak_log_level }}
+log-console-enabled={{ keycloak_log_console_enabled | lower }}
+
+# Admin Configuration
+bootstrap-admin-username={{ keycloak_admin_user }}
+bootstrap-admin-password={{ keycloak_admin_password }}
+
+# Features Configuration
+{% if keycloak_features_enabled | length > 0 %}
+features-enabled={{ keycloak_features_enabled | join(',') }}
+{% endif %}
+{% if keycloak_features_disabled | length > 0 %}
+features-disabled={{ keycloak_features_disabled | join(',') }}
+{% endif %}
+
+# HTTPS Configuration (optional)
+{% if keycloak_https_enabled %}
+https-port={{ keycloak_https_port }}
+https-key-store-file={{ keycloak_ssl_keystore_path }}
+https-key-store-password={{ keycloak_ssl_keystore_password }}
+{% endif %}
+
+# Database Configuration (for external databases)
+{% if keycloak_db_vendor != 'h2' and keycloak_db_url %}
+db={{ keycloak_db_vendor }}
+db-url={{ keycloak_db_url }}
+db-username={{ keycloak_db_username }}
+db-password={{ keycloak_db_password }}
+{% else %}
+db=h2
+db-file-directory={{ keycloak_data_dir }}/h2
+{% endif %}
+
+# Transaction Configuration
+transaction-xa-enabled=false
+
+# Health and Metrics
+health-enabled=true
+metrics-enabled=true

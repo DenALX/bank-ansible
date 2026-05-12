@@ -1,0 +1,31 @@
+# Nexus Repository Configuration
+# Managed by Ansible - Do not edit manually
+
+# Application configuration
+application-name={{ nexus_name }}
+application-version={{ nexus_version }}
+
+# Runtime directory
+runtime.dir={{ nexus_data_dir }}
+
+# Logging
+log.dir={{ nexus_log_dir }}
+
+# HTTP server configuration
+application-port={{ nexus_http_port }}
+application-host={{ nexus_host }}
+application-context-path={{ nexus_context_path }}
+
+# Data directories
+nexus.blobStore.dir={{ nexus_blob_stores_dir }}
+nexus.db.dir={{ nexus_db_dir }}
+
+# Proxy configuration (optional)
+{% if nexus_proxy_enabled %}
+http.proxyHost={{ nexus_proxy_host }}
+http.proxyPort={{ nexus_proxy_port }}
+{% if nexus_proxy_username %}
+http.proxyUser={{ nexus_proxy_username }}
+http.proxyPassword={{ nexus_proxy_password }}
+{% endif %}
+{% endif %}

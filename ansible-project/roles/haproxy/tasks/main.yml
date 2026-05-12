@@ -1,0 +1,137 @@
+---
+# HAProxy Role - Main Tasks
+
+- name: Install HAProxy packages (RedHat)
+  ansible.builtin.package:
+    name:
+      - haproxy
+      - openssl
+    state: present
+  when: ansible_facts['os_family'] == 'RedHat'
+  tags:
+    - haproxy
+    - packages
+
+- name: Install HAProxy packages (Debian)
+  ansible.builtin.package:
+    name:
+      - haproxy
+      - openssl
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+  tags:
+    - haproxy
+    - packages
+
+- name: Create HAProxy group
+  ansible.builtin.group:
+    name: "{{ haproxy_group }}"
+    state: present
+    system: true
+  tags:
+    - haproxy
+    - user
+
+- name: Create HAProxy user
+  ansible.builtin.user:
+    name: "{{ haproxy_user }}"
+    group: "{{ haproxy_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    comment: "HAProxy Service User"
+  tags:
+    - haproxy
+    - user
+
+- name: Create HAProxy directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ haproxy_user }}"
+    group: "{{ haproxy_group }}"
+    mode: "0755"
+  loop:
+    - "{{ haproxy_chroot }}"
+    - /var/run/haproxy
+    - /etc/haproxy
+  tags:
+    - haproxy
+    - directories
+
+- name: Generate self-signed SSL certificate (if enabled)
+  ansible.builtin.command:
+    cmd: >
+      openssl req -x509 -nodes -days 365 -newkey rsa:2048
+      -keyout {{ haproxy_ssl_key_path }}
+      -out {{ haproxy_ssl_cert_path }}
+      -subj "/CN={{ ansible_hostname }}/O=Company/C=US"
+    creates: "{{ haproxy_ssl_cert_path }}"
+  when: haproxy_ssl_enabled | bool
+  notify: Restart haproxy
+  tags:
+    - haproxy
+    - ssl
+
+- name: Combine SSL cert and key for HAProxy
+  ansible.builtin.shell: |
+    cat {{ haproxy_ssl_cert_path }} {{ haproxy_ssl_key_path }} > {{ haproxy_ssl_cert_path }}.combined
+    mv {{ haproxy_ssl_cert_path }}.combined {{ haproxy_ssl_cert_path }}
+  args:
+    creates: "{{ haproxy_ssl_cert_path }}"
+  when: haproxy_ssl_enabled | bool
+  notify: Restart haproxy
+  tags:
+    - haproxy
+    - ssl
+
+- name: Configure HAProxy
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: "{{ haproxy_config_dir }}/haproxy.cfg"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "haproxy -c -f %s"
+    backup: true
+  notify: Reload haproxy
+  tags:
+    - haproxy
+    - config
+
+- name: Enable HAProxy logging (rsyslog)
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/49-haproxy.conf
+    content: |
+      # HAProxy logging configuration
+      $ModLoad imudp
+      $UDPServerAddress 127.0.0.1
+      $UDPServerRun 514
+      
+      local0.* /var/log/haproxy.log
+    mode: "0644"
+    owner: root
+    group: root
+  notify: Restart rsyslog
+  tags:
+    - haproxy
+    - logging
+
+- name: Enable and start HAProxy service
+  ansible.builtin.systemd:
+    name: haproxy
+    state: started
+    enabled: true
+  tags:
+    - haproxy
+    - service
+
+- name: Wait for HAProxy to be ready
+  ansible.builtin.wait_for:
+    port: "{{ haproxy_frontend_port_activemq | default(8161) }}"
+    host: localhost
+    timeout: 60
+    delay: 5
+  tags:
+    - haproxy
+    - health

@@ -1,0 +1,10 @@
+# ActiveMQ Jetty Realm Configuration
+# Managed by Ansible - Do not edit manually
+#
+# Format: username: password, role1[,role2,...]
+#
+# Variables:
+#   - activemq_admin_user: Admin username
+#   - activemq_admin_password: Admin password (from vault)
+
+{{ activemq_admin_user }}: {{ activemq_admin_password }}, admin

@@ -1,0 +1,130 @@
+---
+# Main Site Playbook - Production Infrastructure Automation
+# Usage: ansible-playbook playbooks/site.yml [--tags TAG] [--check]
+
+- name: Initialize and validate environment
+  hosts: all
+  gather_facts: true
+  tags:
+    - always
+    - init
+  tasks:
+    - name: Validate Ansible version
+      ansible.builtin.assert:
+        that:
+          - ansible_version.full is version('2.14.0', '>=')
+        fail_msg: "Ansible 2.14.0 or higher is required"
+
+    - name: Display target host information
+      ansible.builtin.debug:
+        msg: |
+          Configuring host: {{ inventory_hostname }}
+          OS Family: {{ ansible_facts['os_family'] }}
+          OS Version: {{ ansible_facts['distribution_version'] }}
+          Architecture: {{ ansible_facts['architecture'] }}
+
+- name: Apply OS Hardening and Base Configuration
+  hosts: all
+  become: true
+  gather_facts: true
+  tags:
+    - os
+    - hardening
+    - base
+  roles:
+    - role: os-hardening
+
+- name: Configure NFS Server
+  hosts: nfs-server
+  become: true
+  gather_facts: true
+  tags:
+    - nfs
+    - infrastructure
+  roles:
+    - role: nfs-software-distribute
+      when: inventory_hostname in groups['nfs-server']
+
+- name: Deploy Java Runtime (prerequisite for middleware)
+  hosts: middleware-server
+  become: true
+  gather_facts: true
+  tags:
+    - java
+    - middleware
+  vars:
+    java_packages: "{{ java_packages_rpm if ansible_facts['os_family'] == 'RedHat' else java_packages_deb }}"
+  pre_tasks:
+    - name: Install Java packages on RedHat family
+      ansible.builtin.package:
+        name: "{{ java_packages }}"
+        state: present
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Install Java packages on Debian family
+      ansible.builtin.package:
+        name: "{{ java_packages }}"
+        state: present
+      when: ansible_facts['os_family'] == 'Debian'
+      notify: restart java services
+
+- name: Deploy Middleware Services
+  hosts: middleware-server
+  become: true
+  gather_facts: true
+  tags:
+    - middleware
+    - services
+  serial: 1
+  any_errors_fatal: true
+  roles:
+    - role: activemq
+      tags:
+        - activemq
+    - role: keycloak
+      tags:
+        - keycloak
+    - role: nexus
+      tags:
+        - nexus
+    - role: haproxy
+      tags:
+        - haproxy
+      when: inventory_hostname in groups['middleware-server']
+
+- name: Distribute Software via NFS to Application Servers
+  hosts: servers
+  become: true
+  gather_facts: true
+  tags:
+    - software
+    - distribute
+  roles:
+    - role: nfs-software-distribute
+      when: inventory_hostname not in groups['nfs-server']
+
+- name: Final Validation and Health Checks
+  hosts: all
+  become: true
+  gather_facts: false
+  tags:
+    - validate
+    - health
+  tasks:
+    - name: Verify system user exists
+      ansible.builtin.user:
+        name: "{{ sys_user_name }}"
+        state: present
+      check_mode: true
+      register: user_check
+      failed_when: user_check.failed
+
+    - name: Verify ulimits configuration
+      ansible.builtin.stat:
+        path: /etc/security/limits.d/99-custom.conf
+      register: limits_file
+      failed_when: not limits_file.stat.exists
+
+    - name: Display completion status
+      ansible.builtin.debug:
+        msg: "Host {{ inventory_hostname }} configured successfully"
