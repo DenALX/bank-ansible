@@ -1,0 +1,22 @@
+---
+# Nexus Repository Role - Handlers
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart nexus
+  ansible.builtin.systemd:
+    name: "{{ nexus_service_name }}"
+    state: restarted
+    daemon_reload: true
+
+- name: Stop nexus
+  ansible.builtin.systemd:
+    name: "{{ nexus_service_name }}"
+    state: stopped
+
+- name: Start nexus
+  ansible.builtin.systemd:
+    name: "{{ nexus_service_name }}"
+    state: started

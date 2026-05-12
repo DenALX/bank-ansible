@@ -1,0 +1,42 @@
+---
+# OS Hardening Role - Handlers
+
+- name: Check reboot required
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required_file
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Reboot system if required
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ auto_updates_reboot_timeout }}"
+    msg: "System rebooting for package updates - Ansible managed"
+  when:
+    - package_upgrade.changed | default(false)
+    - reboot_required_file.stat.exists | default(false)
+  tags:
+    - os
+    - reboot
+
+- name: Reload systemd limits
+  ansible.builtin.systemd:
+    daemon_reload: true
+  tags:
+    - os
+    - ulimits
+
+- name: Restart sshd
+  ansible.builtin.systemd:
+    name: sshd
+    state: restarted
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Restart ssh service
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Restart java services
+  ansible.builtin.debug:
+    msg: "Java installation updated - dependent services may need restart"

@@ -1,0 +1,43 @@
+[Unit]
+Description=Keycloak Identity and Access Management
+Documentation=https://www.keycloak.org/
+After=network.target remote-fs.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ keycloak_user }}
+Group={{ keycloak_group }}
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+Environment=KEYCLOAK_HOME={{ keycloak_install_dir }}
+ExecStart={{ keycloak_install_dir }}/bin/kc.sh start --optimized
+ExecStop=/bin/kill -SIGTERM $MAINPID
+Restart={{ keycloak_service_restart }}
+RestartSec={{ keycloak_service_restart_sec }}
+TimeoutStartSec=180
+TimeoutStopSec=90
+
+# Resource limits
+LimitNOFILE={{ keycloak_service_limit_nofile }}
+LimitNPROC={{ keycloak_service_limit_nproc }}
+
+# JVM options
+Environment=JAVA_OPTS=-Xms{{ keycloak_jvm_xms }}
+Environment=JAVA_OPTS=$JAVA_OPTS -Xmx{{ keycloak_jvm_xmx }}
+Environment=JAVA_OPTS=$JAVA_OPTS -XX:MetaspaceSize={{ keycloak_jvm_metaspace_size }}
+Environment=JAVA_OPTS=$JAVA_OPTS {{ keycloak_jvm_opts }}
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ keycloak_data_dir }} {{ keycloak_log_dir }} {{ keycloak_install_dir }}
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=keycloak
+
+[Install]
+WantedBy=multi-user.target

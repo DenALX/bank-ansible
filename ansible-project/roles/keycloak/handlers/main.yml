@@ -1,0 +1,27 @@
+---
+# Keycloak Role - Handlers
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart keycloak
+  ansible.builtin.systemd:
+    name: "{{ keycloak_service_name }}"
+    state: restarted
+    daemon_reload: true
+
+- name: Stop keycloak
+  ansible.builtin.systemd:
+    name: "{{ keycloak_service_name }}"
+    state: stopped
+
+- name: Start keycloak
+  ansible.builtin.systemd:
+    name: "{{ keycloak_service_name }}"
+    state: started
+
+- name: Reload keycloak
+  ansible.builtin.systemd:
+    name: "{{ keycloak_service_name }}"
+    state: reloaded

@@ -1,0 +1,41 @@
+# Ansible Inventory - Production Infrastructure
+# Format: INI with groups and variables
+
+[all:vars]
+ansible_user=ansible
+ansible_become=yes
+ansible_become_method=sudo
+ansible_python_interpreter=/usr/bin/python3
+
+# Application Servers Group
+[app-servers]
+app-server-01 ansible_host=192.168.1.10 os_family=RedHat
+app-server-02 ansible_host=192.168.1.11 os_family=Debian
+app-server-03 ansible_host=192.168.1.12 os_family=RedHat
+
+# Task/Job Servers Group
+[task-servers]
+task-server-01 ansible_host=192.168.1.20 os_family=RedHat
+task-server-02 ansible_host=192.168.1.21 os_family=Debian
+task-server-03 ansible_host=192.168.1.22 os_family=RedHat
+
+# NFS Server Group
+[nfs-server]
+nfs-server-01 ansible_host=192.168.1.30 os_family=RedHat
+
+# Middleware Server Group
+[middleware-server]
+middleware-server-01 ansible_host=192.168.1.40 os_family=RedHat
+
+# Combined groups for targeted playbooks
+[servers:children]
+app-servers
+task-servers
+
+[infrastructure:children]
+nfs-server
+middleware-server
+
+[all:children]
+servers
+infrastructure

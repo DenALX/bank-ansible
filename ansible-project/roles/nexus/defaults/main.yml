@@ -1,0 +1,49 @@
+---
+# Nexus Repository Role - Default Variables
+
+nexus_name: nexus
+nexus_version: "3.68.1-02"
+nexus_archive: "nexus-{{ nexus_version }}-unix.tar.gz"
+nexus_install_dir: /opt/nexus
+nexus_user: appuser
+nexus_group: appuser
+nexus_data_dir: /var/lib/nexus
+nexus_log_dir: /var/log/nexus
+
+# JVM Configuration
+nexus_jvm_xms: 1200m
+nexus_jvm_xmx: 1200m
+nexus_jvm_max_direct_memory: 2g
+nexus_jvm_opts: "-XX:+UseG1GC -XX:MaxGCPauseMillis=200"
+
+# Ports and networking
+nexus_http_port: 8081
+nexus_context_path: /
+nexus_host: 0.0.0.0
+
+# Admin credentials (from vault)
+nexus_admin_user: admin
+nexus_admin_password: "{{ nexus_admin_password | default(omit) }}"
+
+# Systemd configuration
+nexus_service_name: nexus
+nexus_service_restart: on-failure
+nexus_service_restart_sec: 30
+nexus_service_limit_nofile: 65536
+nexus_service_limit_nproc: 16384
+
+# Logging
+nexus_log_level: INFO
+nexus_log_max_size: 10MB
+nexus_log_max_history: 10
+
+# Storage configuration
+nexus_blob_stores_dir: "{{ nexus_data_dir }}/blobstores"
+nexus_db_dir: "{{ nexus_data_dir }}/db"
+
+# Proxy settings (optional)
+nexus_proxy_enabled: false
+nexus_proxy_host: ""
+nexus_proxy_port: ""
+nexus_proxy_username: ""
+nexus_proxy_password: ""

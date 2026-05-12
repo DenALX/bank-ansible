@@ -1,0 +1,48 @@
+---
+# ActiveMQ Role - Default Variables
+
+activemq_name: activemq
+activemq_version: "5.18.3"
+activemq_archive: "apache-activemq-{{ activemq_version }}-bin.tar.gz"
+activemq_install_dir: /opt/activemq
+activemq_user: appuser
+activemq_group: appuser
+activemq_data_dir: /var/lib/activemq
+activemq_log_dir: /var/log/activemq
+
+# JVM Configuration
+activemq_jvm_xms: 512m
+activemq_jvm_xmx: 1024m
+activemq_jvm_max_perm_size: 256m
+activemq_jvm_opts: "-XX:+UseG1GC -XX:+DisableExplicitGC"
+
+# Ports
+activemq_console_port: 8161
+activemq_openwire_port: 61616
+activemq_amqp_port: 5672
+activemq_stomp_port: 61613
+activemq_mqtt_port: 1883
+activemq_ws_port: 61614
+
+# Credentials (from vault)
+activemq_admin_user: "{{ activemq_admin_user | default('admin') }}"
+activemq_admin_password: "{{ activemq_admin_password | default(omit) }}"
+
+# Systemd configuration
+activemq_service_name: activemq
+activemq_service_restart: on-failure
+activemq_service_restart_sec: 10
+activemq_service_limit_nofile: 65536
+activemq_service_limit_nproc: 16384
+
+# Logging
+activemq_log_level: INFO
+activemq_log_max_file_size: 10MB
+activemq_log_max_backup_index: 10
+
+# Persistence
+activemq_persistence_enabled: true
+activemq_scheduler_enabled: false
+
+# Network connectors
+activemq_network_connectors_enabled: false

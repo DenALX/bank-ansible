@@ -1,0 +1,82 @@
+---
+# Deploy a single software package from NFS
+
+- name: Set package facts
+  ansible.builtin.set_fact:
+    pkg_archive_path: "{{ nfs_mount_point }}/{{ pkg.archive }}"
+    pkg_dest_dir: "{{ pkg.dest | default(software_dest_base + '/' + pkg.name) }}"
+    pkg_temp_archive: "{{ software_temp_dir }}/{{ pkg.archive }}"
+
+- name: Verify archive exists on NFS
+  ansible.builtin.stat:
+    path: "{{ pkg_archive_path }}"
+  register: archive_stat
+  failed_when: not archive_stat.stat.exists
+
+- name: Copy archive from NFS to temp directory
+  ansible.builtin.copy:
+    src: "{{ pkg_archive_path }}"
+    dest: "{{ pkg_temp_archive }}"
+    mode: "0644"
+    remote_src: true
+  register: copy_result
+
+- name: Validate archive checksum (if provided)
+  ansible.builtin.stat:
+    path: "{{ pkg_temp_archive }}"
+    checksum_algorithm: "{{ archive_checksum_algorithm }}"
+  register: archive_checksum
+  when:
+    - pkg.checksum is defined
+    - archive_validate_checksum | bool
+
+- name: Verify checksum matches
+  ansible.builtin.assert:
+    that:
+    - archive_checksum.stat.checksum == pkg.checksum.split(':')[1]
+    fail_msg: "Checksum mismatch for {{ pkg.name }}. Expected: {{ pkg.checksum }}, Got: {{ archive_checksum.stat.checksum }}"
+  when:
+    - pkg.checksum is defined
+    - archive_validate_checksum | bool
+    - archive_checksum.changed | default(false)
+
+- name: Create destination directory
+  ansible.builtin.file:
+    path: "{{ pkg_dest_dir }}"
+    state: directory
+    owner: "{{ pkg.owner | default('root') }}"
+    group: "{{ pkg.group | default('root') }}"
+    mode: "0755"
+
+- name: Extract archive to destination
+  ansible.builtin.unarchive:
+    src: "{{ pkg_temp_archive }}"
+    dest: "{{ pkg_dest_dir }}"
+    remote_src: true
+    owner: "{{ pkg.owner | default('root') }}"
+    group: "{{ pkg.group | default('root') }}"
+    creates: "{{ pkg_dest_dir }}/.extracted_marker"
+  register: extract_result
+  notify: Mark extraction complete
+
+- name: Create extraction marker
+  ansible.builtin.copy:
+    content: "Extracted on {{ ansible_date_time.iso8601 }} from {{ pkg.archive }}"
+    dest: "{{ pkg_dest_dir }}/.extracted_marker"
+    mode: "0444"
+  when: extract_result.changed
+
+- name: Set final permissions
+  ansible.builtin.file:
+    path: "{{ pkg_dest_dir }}"
+    owner: "{{ pkg.owner | default('root') }}"
+    group: "{{ pkg.group | default('root') }}"
+    recurse: true
+    mode: "u=rwX,g=rX,o=rX"
+  when: extract_result.changed
+
+- name: Clean up temporary archive
+  ansible.builtin.file:
+    path: "{{ pkg_temp_archive }}"
+    state: absent
+  when: software_cleanup_after | bool

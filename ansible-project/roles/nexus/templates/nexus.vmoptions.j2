@@ -1,0 +1,33 @@
+# Nexus Repository JVM Options
+# Managed by Ansible - Do not edit manually
+
+# Initial and maximum heap size
+-Xms{{ nexus_jvm_xms }}
+-Xmx{{ nexus_jvm_xmx }}
+
+# Max direct memory for off-heap storage
+-XX:MaxDirectMemorySize={{ nexus_jvm_max_direct_memory }}
+
+# Garbage collection settings
+{{ nexus_jvm_opts }}
+
+# GC logging (for Java 11+)
+-Xlog:gc*:file={{ nexus_log_dir }}/gc.log:time,uptime:filecount=5,filesize=10M
+
+# Prefer IPv4 stack
+-Djava.net.preferIPv4Stack=true
+
+# Security settings
+-Djava.security.egd=file:/dev/./urandom
+
+# JMX monitoring
+-Dcom.sun.management.jmxremote
+-Dcom.sun.management.jmxremote.port=1099
+-Dcom.sun.management.jmxremote.rmi.port=1099
+-Dcom.sun.management.jmxremote.local.only=false
+-Dcom.sun.management.jmxremote.authenticate=true
+-Dcom.sun.management.jmxremote.ssl=false
+
+# Nexus-specific settings
+-Dkaraf.startLocalConsole=false
+-Dkaraf.startRemoteShell=true

@@ -1,0 +1,160 @@
+---
+# ActiveMQ Role - Main Tasks
+
+- name: Validate vault variables are available
+  ansible.builtin.assert:
+    that:
+      - activemq_admin_password is defined
+    fail_msg: "activemq_admin_password must be defined in vault"
+  no_log: true
+  tags:
+    - activemq
+    - validate
+
+- name: Create ActiveMQ group
+  ansible.builtin.group:
+    name: "{{ activemq_group }}"
+    state: present
+    system: true
+  tags:
+    - activemq
+    - user
+
+- name: Create ActiveMQ user
+  ansible.builtin.user:
+    name: "{{ activemq_user }}"
+    group: "{{ activemq_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    comment: "ActiveMQ Service User"
+  tags:
+    - activemq
+    - user
+
+- name: Create ActiveMQ directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ activemq_user }}"
+    group: "{{ activemq_group }}"
+    mode: "0755"
+  loop:
+    - "{{ activemq_install_dir }}"
+    - "{{ activemq_data_dir }}"
+    - "{{ activemq_data_dir }}/kahadb"
+    - "{{ activemq_log_dir }}"
+  tags:
+    - activemq
+    - directories
+
+- name: Check if ActiveMQ is already installed
+  ansible.builtin.stat:
+    path: "{{ activemq_install_dir }}/bin/activemq"
+  register: activemq_binary
+  tags:
+    - activemq
+    - install
+
+- name: Download and extract ActiveMQ (if not installed)
+  block:
+    - name: Download ActiveMQ archive
+      ansible.builtin.get_url:
+        url: "https://archive.apache.org/dist/activemq/{{ activemq_version }}/{{ activemq_archive }}"
+        dest: "/tmp/{{ activemq_archive }}"
+        mode: "0644"
+        checksum: "sha512:{{ activemq_checksum | default(omit) }}"
+      register: download_result
+      until: download_result is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Extract ActiveMQ archive
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ activemq_archive }}"
+        dest: "{{ activemq_install_dir }}"
+        remote_src: true
+        strip_components: 1
+        owner: "{{ activemq_user }}"
+        group: "{{ activemq_group }}"
+        creates: "{{ activemq_install_dir }}/bin/activemq"
+
+    - name: Cleanup downloaded archive
+      ansible.builtin.file:
+        path: "/tmp/{{ activemq_archive }}"
+        state: absent
+  when: not activemq_binary.stat.exists
+  tags:
+    - activemq
+    - install
+
+- name: Configure Jetty (admin console)
+  ansible.builtin.template:
+    src: jetty-realm.properties.j2
+    dest: "{{ activemq_install_dir }}/conf/jetty-realm.properties"
+    owner: "{{ activemq_user }}"
+    group: "{{ activemq_group }}"
+    mode: "0640"
+  notify: Restart activemq
+  tags:
+    - activemq
+    - config
+
+- name: Configure ActiveMQ main configuration
+  ansible.builtin.template:
+    src: activemq.xml.j2
+    dest: "{{ activemq_install_dir }}/conf/activemq.xml"
+    owner: "{{ activemq_user }}"
+    group: "{{ activemq_group }}"
+    mode: "0640"
+    backup: true
+  notify: Restart activemq
+  tags:
+    - activemq
+    - config
+
+- name: Configure JVM settings
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ activemq_install_dir }}/bin/env"
+    owner: "{{ activemq_user }}"
+    group: "{{ activemq_group }}"
+    mode: "0644"
+  notify: Restart activemq
+  tags:
+    - activemq
+    - config
+
+- name: Create systemd service file
+  ansible.builtin.template:
+    src: activemq.service.j2
+    dest: /etc/systemd/system/{{ activemq_service_name }}.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart activemq
+  tags:
+    - activemq
+    - systemd
+
+- name: Enable and start ActiveMQ service
+  ansible.builtin.systemd:
+    name: "{{ activemq_service_name }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  tags:
+    - activemq
+    - service
+
+- name: Wait for ActiveMQ to be ready
+  ansible.builtin.wait_for:
+    port: "{{ activemq_console_port }}"
+    host: localhost
+    timeout: 120
+    delay: 5
+  tags:
+    - activemq
+    - health

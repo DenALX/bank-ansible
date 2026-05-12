@@ -1,0 +1,27 @@
+---
+# ActiveMQ Role - Handlers
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart activemq
+  ansible.builtin.systemd:
+    name: "{{ activemq_service_name }}"
+    state: restarted
+    daemon_reload: true
+
+- name: Stop activemq
+  ansible.builtin.systemd:
+    name: "{{ activemq_service_name }}"
+    state: stopped
+
+- name: Start activemq
+  ansible.builtin.systemd:
+    name: "{{ activemq_service_name }}"
+    state: started
+
+- name: Reload activemq
+  ansible.builtin.systemd:
+    name: "{{ activemq_service_name }}"
+    state: reloaded

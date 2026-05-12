@@ -1,0 +1,157 @@
+---
+# Nexus Repository Role - Main Tasks
+
+- name: Validate vault variables are available
+  ansible.builtin.assert:
+    that:
+      - nexus_admin_password is defined
+    fail_msg: "nexus_admin_password must be defined in vault"
+  no_log: true
+  tags:
+    - nexus
+    - validate
+
+- name: Create Nexus group
+  ansible.builtin.group:
+    name: "{{ nexus_group }}"
+    state: present
+    system: true
+  tags:
+    - nexus
+    - user
+
+- name: Create Nexus user
+  ansible.builtin.user:
+    name: "{{ nexus_user }}"
+    group: "{{ nexus_group }}"
+    shell: /sbin/nologin
+    system: true
+    create_home: false
+    comment: "Nexus Repository Service User"
+  tags:
+    - nexus
+    - user
+
+- name: Create Nexus directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ nexus_user }}"
+    group: "{{ nexus_group }}"
+    mode: "0755"
+  loop:
+    - "{{ nexus_install_dir }}"
+    - "{{ nexus_data_dir }}"
+    - "{{ nexus_blob_stores_dir }}"
+    - "{{ nexus_db_dir }}"
+    - "{{ nexus_log_dir }}"
+  tags:
+    - nexus
+    - directories
+
+- name: Check if Nexus is already installed
+  ansible.builtin.stat:
+    path: "{{ nexus_install_dir }}/bin/nexus"
+  register: nexus_binary
+  tags:
+    - nexus
+    - install
+
+- name: Download and extract Nexus (if not installed)
+  block:
+    - name: Download Nexus archive
+      ansible.builtin.get_url:
+        url: "https://download.sonatype.com/nexus/3/{{ nexus_archive }}"
+        dest: "/tmp/{{ nexus_archive }}"
+        mode: "0644"
+      register: download_result
+      until: download_result is succeeded
+      retries: 3
+      delay: 10
+
+    - name: Extract Nexus archive
+      ansible.builtin.unarchive:
+        src: "/tmp/{{ nexus_archive }}"
+        dest: "{{ nexus_install_dir }}"
+        remote_src: true
+        strip_components: 1
+        owner: "{{ nexus_user }}"
+        group: "{{ nexus_group }}"
+        creates: "{{ nexus_install_dir }}/bin/nexus"
+
+    - name: Cleanup downloaded archive
+      ansible.builtin.file:
+        path: "/tmp/{{ nexus_archive }}"
+        state: absent
+  when: not nexus_binary.stat.exists
+  tags:
+    - nexus
+    - install
+
+- name: Configure Nexus runtime properties
+  ansible.builtin.template:
+    src: nexus.properties.j2
+    dest: "{{ nexus_install_dir }}/etc/nexus.properties"
+    owner: "{{ nexus_user }}"
+    group: "{{ nexus_group }}"
+    mode: "0640"
+  notify: Restart nexus
+  tags:
+    - nexus
+    - config
+
+- name: Configure Nexus JVM settings
+  ansible.builtin.template:
+    src: nexus.vmoptions.j2
+    dest: "{{ nexus_install_dir }}/bin/nexus.vmoptions"
+    owner: "{{ nexus_user }}"
+    group: "{{ nexus_group }}"
+    mode: "0644"
+  notify: Restart nexus
+  tags:
+    - nexus
+    - config
+
+- name: Set Nexus installation directory ownership
+  ansible.builtin.file:
+    path: "{{ nexus_install_dir }}"
+    owner: "{{ nexus_user }}"
+    group: "{{ nexus_group }}"
+    recurse: true
+  tags:
+    - nexus
+    - permissions
+
+- name: Create systemd service file
+  ansible.builtin.template:
+    src: nexus.service.j2
+    dest: /etc/systemd/system/{{ nexus_service_name }}.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart nexus
+  tags:
+    - nexus
+    - systemd
+
+- name: Enable and start Nexus service
+  ansible.builtin.systemd:
+    name: "{{ nexus_service_name }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  tags:
+    - nexus
+    - service
+
+- name: Wait for Nexus to be ready
+  ansible.builtin.wait_for:
+    port: "{{ nexus_http_port }}"
+    host: localhost
+    timeout: 180
+    delay: 10
+  tags:
+    - nexus
+    - health

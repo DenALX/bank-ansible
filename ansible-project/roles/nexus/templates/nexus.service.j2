@@ -1,0 +1,37 @@
+[Unit]
+Description=Nexus Repository Manager
+Documentation=https://help.sonatype.com/repomanager3
+After=network.target remote-fs.target nss-lookup.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+User={{ nexus_user }}
+Group={{ nexus_group }}
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+Environment=INSTALL4J_JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+ExecStart={{ nexus_install_dir }}/bin/nexus start
+ExecStop={{ nexus_install_dir }}/bin/nexus stop
+Restart={{ nexus_service_restart }}
+RestartSec={{ nexus_service_restart_sec }}
+TimeoutStartSec=180
+TimeoutStopSec=120
+
+# Resource limits
+LimitNOFILE={{ nexus_service_limit_nofile }}
+LimitNPROC={{ nexus_service_limit_nproc }}
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ nexus_data_dir }} {{ nexus_log_dir }} {{ nexus_install_dir }}
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nexus
+
+[Install]
+WantedBy=multi-user.target
